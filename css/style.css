@@ -1,0 +1,551 @@
+/* ============================================================
+   Expense & Budget Visualizer — style.css
+   Single stylesheet for the entire application.
+   All colors are defined as CSS custom properties; no hard-coded
+   color values appear outside :root / [data-theme="dark"].
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   1. CSS Custom Properties (Design Tokens)
+   ------------------------------------------------------------ */
+:root {
+  /* Light mode palette */
+  --bg:       #ffffff;
+  --text:     #1a1a1a;
+  --card-bg:  #f5f5f5;
+  --accent:   #4f46e5;
+  --border:   #e0e0e0;
+  --error:    #dc2626;
+  --muted:    #9ca3af;
+
+  /* Spacing scale */
+  --space-xs:  0.25rem;
+  --space-sm:  0.5rem;
+  --space-md:  1rem;
+  --space-lg:  1.5rem;
+  --space-xl:  2rem;
+
+  /* Typography */
+  --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+               Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* Transition */
+  --transition: 200ms ease;
+}
+
+/* Dark mode overrides — applied when <body data-theme="dark"> */
+[data-theme="dark"] {
+  --bg:      #1a1a2e;
+  --text:    #e0e0e0;
+  --card-bg: #16213e;
+  --accent:  #818cf8;
+  --border:  #374151;
+  --error:   #f87171;
+  --muted:   #6b7280;
+}
+
+/* ------------------------------------------------------------
+   2. Base Reset & Box Model
+   ------------------------------------------------------------ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* Ensure pointer cursor on all interactive buttons */
+button {
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------
+   3. Body & Root Element
+   ------------------------------------------------------------ */
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.6;
+  min-height: 100vh;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+/* ------------------------------------------------------------
+   4. Typography Defaults
+   ------------------------------------------------------------ */
+h1, h2, h3, h4, h5, h6 {
+  color: var(--text);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover,
+a:focus {
+  text-decoration: underline;
+}
+
+/* ------------------------------------------------------------
+   5. Page-Level Layout (CSS Grid)
+   Mobile-first: single column; ≥ 768 px: two-column grid.
+   ------------------------------------------------------------ */
+
+/* Outer wrapper — constrains max width and provides padding */
+.app-wrapper {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--space-md);
+}
+
+/* Header / Balance — full-width, always at the top */
+.app-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+  background-color: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-lg);
+}
+
+/* Two-column content grid */
+.app-main {
+  display: grid;
+  grid-template-columns: 1fr;           /* mobile: single column */
+  grid-template-areas:
+    "left"
+    "right"
+    "list";
+  gap: var(--space-lg);
+}
+
+@media (min-width: 768px) {
+  .app-main {
+    grid-template-columns: 1fr 1fr;     /* desktop: two columns */
+    grid-template-areas:
+      "left  right"
+      "list  list";
+  }
+}
+
+/* Left column: form + categories + sort controls */
+.app-left {
+  grid-area: left;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+/* Right column: chart */
+.app-right {
+  grid-area: right;
+}
+
+/* Transaction list — full-width below the two-column section */
+.app-list {
+  grid-area: list;
+}
+
+/* ------------------------------------------------------------
+   6. Card / Panel Base Style
+   ------------------------------------------------------------ */
+.card {
+  background-color: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-lg);
+}
+
+.card h2,
+.card h3 {
+  margin-bottom: var(--space-md);
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------
+   7. Balance Display
+   ------------------------------------------------------------ */
+.balance-label {
+  font-size: 0.875rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+#balance-display {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: -0.02em;
+}
+
+/* ------------------------------------------------------------
+   8. Theme Toggle Button
+   ------------------------------------------------------------ */
+#theme-toggle {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  padding: var(--space-xs) var(--space-sm);
+  transition: background-color var(--transition), color var(--transition),
+              border-color var(--transition);
+}
+
+#theme-toggle:hover,
+#theme-toggle:focus-visible {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+  outline: none;
+}
+
+/* ------------------------------------------------------------
+   9. Forms
+   ------------------------------------------------------------ */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
+.form-group:last-of-type {
+  margin-bottom: 0;
+}
+
+label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  padding: var(--space-sm) var(--space-md);
+  transition: border-color var(--transition), box-shadow var(--transition);
+  width: 100%;
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+  outline: none;
+}
+
+/* Highlighted invalid field */
+.input-error {
+  border-color: var(--error) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 20%, transparent);
+}
+
+/* Inline validation message */
+.error-message {
+  color: var(--error);
+  font-size: 0.8rem;
+  margin-top: var(--space-xs);
+  min-height: 1.2em;  /* reserve space to avoid layout shift */
+}
+
+/* Primary action button */
+button[type="submit"],
+.btn-primary {
+  background-color: var(--accent);
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--bg);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 600;
+  padding: var(--space-sm) var(--space-lg);
+  transition: opacity var(--transition), transform var(--transition);
+  width: 100%;
+}
+
+button[type="submit"]:hover,
+.btn-primary:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+button[type="submit"]:active,
+.btn-primary:active {
+  opacity: 1;
+  transform: none;
+}
+
+button[type="submit"]:focus-visible,
+.btn-primary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Secondary / utility button */
+.btn-secondary {
+  background-color: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  padding: var(--space-xs) var(--space-md);
+  transition: background-color var(--transition), border-color var(--transition);
+}
+
+.btn-secondary:hover,
+.btn-secondary:focus-visible {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+  outline: none;
+}
+
+/* ------------------------------------------------------------
+   10. Category Management Section
+   ------------------------------------------------------------ */
+.category-add-row {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.category-add-row input {
+  flex: 1;
+}
+
+.category-add-row button {
+  flex-shrink: 0;
+  width: auto;
+}
+
+/* Covers both the form's category-error and the add-category section error */
+#category-error,
+#add-category-error {
+  color: var(--error);
+  font-size: 0.8rem;
+  margin-top: var(--space-xs);
+  min-height: 1.2em;
+}
+
+/* ------------------------------------------------------------
+   11. Sort Controls
+   ------------------------------------------------------------ */
+.sort-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.sort-controls span {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin-right: var(--space-xs);
+}
+
+.sort-btn {
+  background-color: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  padding: var(--space-xs) var(--space-sm);
+  transition: background-color var(--transition), border-color var(--transition),
+              color var(--transition);
+}
+
+.sort-btn:hover,
+.sort-btn:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* Active sort button — highlighted with accent color */
+.sort-btn.active {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------
+   12. Transaction List
+   ------------------------------------------------------------ */
+#transaction-list {
+  list-style: none;
+  max-height: 350px;
+  overflow-y: auto;
+  padding: 0;
+  /* Custom scrollbar (WebKit) — uses design tokens */
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+#transaction-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+#transaction-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#transaction-list::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  border-radius: 3px;
+}
+
+/* Individual transaction row */
+.transaction-item {
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-xs);
+}
+
+.transaction-item:last-child {
+  border-bottom: none;
+}
+
+/* Name — takes all remaining space */
+.tx-name {
+  flex: 1;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Amount — right-aligned, monospace */
+.tx-amount {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Category badge */
+.tx-category {
+  background-color: var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.75rem;
+  padding: 2px var(--space-xs);
+  white-space: nowrap;
+}
+
+/* Delete button — far right */
+.delete-btn {
+  background: none;
+  border: 1px solid var(--error);
+  border-radius: var(--radius-sm);
+  color: var(--error);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  padding: 2px var(--space-xs);
+  transition: background-color var(--transition), color var(--transition);
+  white-space: nowrap;
+}
+
+.delete-btn:hover,
+.delete-btn:focus-visible {
+  background-color: var(--error);
+  color: var(--bg);
+  outline: none;
+}
+
+/* Empty state placeholder */
+.empty-placeholder {
+  color: var(--muted);
+  font-style: italic;
+  padding: var(--space-lg);
+  text-align: center;
+}
+
+/* ------------------------------------------------------------
+   13. Chart Container
+   ------------------------------------------------------------ */
+#chart-container {
+  background-color: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  height: 300px;
+  padding: var(--space-md);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#chart-container canvas {
+  max-height: 100%;
+  max-width: 100%;
+}
+
+/* Fallback / loading message inside chart container */
+.chart-placeholder {
+  color: var(--muted);
+  font-style: italic;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------
+   14. Accessibility Utilities
+   ------------------------------------------------------------ */
+
+/* Visually hide content but keep it accessible to screen readers */
+.sr-only {
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+/* Focus ring for keyboard navigation (supplement browser defaults) */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Property-Based Tests — Expense &amp; Budget Visualizer</title>
+  <style>
+    body {
+      font-family: monospace;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      padding: 2rem;
+      margin: 0;
+    }
+    h1 { color: #4e79a7; margin-bottom: 1rem; }
+    #results { margin-top: 1rem; }
+    .test-result {
+      padding: 0.4rem 0.8rem;
+      margin: 0.3rem 0;
+      border-radius: 4px;
+      font-size: 0.95rem;
+    }
+    .pass { background: #1a3a1a; color: #5dbb63; }
+    .fail { background: #3a1a1a; color: #ff6b6b; }
+    #summary {
+      margin-top: 1.5rem;
+      padding: 0.8rem 1rem;
+      border-radius: 4px;
+      font-size: 1.05rem;
+      font-weight: bold;
+    }
+    .summary-pass { background: #1a3a1a; color: #5dbb63; }
+    .summary-fail { background: #3a1a1a; color: #ff6b6b; }
+  </style>
+</head>
+<body>
+  <h1>Property-Based Tests</h1>
+  <p>Expense &amp; Budget Visualizer — Pure Logic Tests using fast-check</p>
+  <div id="results"></div>
+  <div id="summary"></div>
+
+  <!-- fast-check from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/fast-check@3/lib/fast-check.js"></script>
+
+  <script>
+    // ============================================================
+    // INLINED PURE FUNCTIONS (copied from js/app.js)
+    // These are tested without loading app.js to avoid DOM dependencies.
+    // ============================================================
+
+    /**
+     * Validates a transaction input.
+     * @param {string} name
+     * @param {string|number} amountStr
+     * @param {string} category
+     * @returns {{ valid: true } | { valid: false, field: string, message: string }}
+     */
+    function validateTransaction(name, amountStr, category) {
+      if (!name || name.trim() === '') {
+        return { valid: false, field: 'name', message: 'Item name is required.' };
+      }
+
+      const parsedAmount = parseFloat(amountStr);
+      if (!amountStr && amountStr !== 0 || String(amountStr).trim() === '' || isNaN(parsedAmount) || parsedAmount <= 0) {
+        return { valid: false, field: 'amount', message: 'Amount must be a positive number.' };
+      }
+
+      if (!category || category === '') {
+        return { valid: false, field: 'category', message: 'Please select a category.' };
+      }
+
+      return { valid: true };
+    }
+
+    /**
+     * Validates a new category name.
+     * @param {string} name
+     * @param {string[]} existingCategories
+     * @returns {{ valid: true } | { valid: false, message: string }}
+     */
+    function validateCategory(name, existingCategories) {
+      if (!name || name.trim() === '') {
+        return { valid: false, message: 'Category name is required.' };
+      }
+
+      const normalised = name.trim().toLowerCase();
+      const isDuplicate = existingCategories.some(
+        cat => cat.trim().toLowerCase() === normalised
+      );
+      if (isDuplicate) {
+        return { valid: false, message: 'Category already exists.' };
+      }
+
+      return { valid: true };
+    }
+
+    /**
+     * Aggregates transaction amounts by category.
+     * Adapted to take transactions as a parameter instead of reading global state.
+     * @param {Array<{name: string, amount: number, category: string}>} transactions
+     * @returns {{ labels: string[], values: number[] }}
+     */
+    function computeChartData(transactions) {
+      const totals = {};
+      for (const t of transactions) {
+        totals[t.category] = (totals[t.category] || 0) + t.amount;
+      }
+      return {
+        labels: Object.keys(totals),
+        values: Object.values(totals)
+      };
+    }
+
+    /**
+     * Sorts a copy of transactions by the given sort mode.
+     * @param {Array} transactions
+     * @param {string} sortMode - 'amount-asc' | 'amount-desc' | 'category-asc' | null
+     * @returns {Array}
+     */
+    function sortTransactions(transactions, sortMode) {
+      const sorted = [...transactions];
+      if (sortMode === 'amount-asc') {
+        sorted.sort((a, b) => a.amount - b.amount);
+      } else if (sortMode === 'amount-desc') {
+        sorted.sort((a, b) => b.amount - a.amount);
+      } else if (sortMode === 'category-asc') {
+        sorted.sort((a, b) => a.category.localeCompare(b.category));
+      }
+      return sorted;
+    }
+
+    /**
+     * Checks whether a list of transactions satisfies the given sort predicate.
+     * @param {Array} transactions
+     * @param {string} sortMode
+     * @returns {boolean}
+     */
+    function isSorted(transactions, sortMode) {
+      for (let i = 1; i < transactions.length; i++) {
+        const prev = transactions[i - 1];
+        const curr = transactions[i];
+        if (sortMode === 'amount-asc' && prev.amount > curr.amount) return false;
+        if (sortMode === 'amount-desc' && prev.amount < curr.amount) return false;
+        if (sortMode === 'category-asc' && prev.category.localeCompare(curr.category) > 0) return false;
+      }
+      return true;
+    }
+
+    // ============================================================
+    // TEST ARBITRARIES
+    // ============================================================
+
+    const validTransactionArb = fc.record({
+      name: fc.string({ minLength: 1 }).map(s => s.trim()).filter(s => s.length > 0),
+      amount: fc.float({ min: 0.01, max: 9999.99 }),
+      category: fc.constantFrom('Food', 'Transport', 'Fun')
+    });
+
+    const emptyNameArb = fc.record({
+      name: fc.constant(''),
+      amount: fc.float({ min: 0.01, max: 9999.99 }),
+      category: fc.constant('Food')
+    });
+
+    const nonPositiveAmountArb = fc.record({
+      name: fc.string({ minLength: 1 }).filter(s => s.trim().length > 0),
+      amount: fc.oneof(fc.constant(0), fc.constant(-1), fc.constant(-100)),
+      category: fc.constant('Food')
+    });
+
+    const noCategoryArb = fc.record({
+      name: fc.string({ minLength: 1 }).filter(s => s.trim().length > 0),
+      amount: fc.float({ min: 0.01, max: 9999.99 }),
+      category: fc.constant('')
+    });
+
+    const validCategoryNameArb = fc.string({ minLength: 1 })
+      .map(s => s.trim())
+      .filter(s => s.length > 0);
+
+    // ============================================================
+    // TEST RUNNER
+    // ============================================================
+
+    const results = [];
+
+    function runTest(name, fn) {
+      try {
+        fn();
+        results.push({ name, passed: true, error: null });
+      } catch (e) {
+        results.push({ name, passed: false, error: e.message || String(e) });
+      }
+    }
+
+    function renderResults() {
+      const container = document.getElementById('results');
+      const summary = document.getElementById('summary');
+
+      container.innerHTML = results.map(r => {
+        if (r.passed) {
+          return `<div class="test-result pass">✓ ${r.name}</div>`;
+        } else {
+          return `<div class="test-result fail">✗ ${r.name}<br><small style="opacity:0.8">${escapeHtml(r.error)}</small></div>`;
+        }
+      }).join('');
+
+      const passed = results.filter(r => r.passed).length;
+      const total = results.length;
+      summary.className = passed === total ? 'summary-pass' : 'summary-fail';
+      summary.textContent = `${passed} / ${total} tests passed`;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // ============================================================
+    // PROPERTY TESTS
+    // ============================================================
+
+    // Feature: expense-budget-visualizer, Property 1: Validation rejects invalid transaction input
+    runTest('Property 1: Validation rejects invalid transaction input (empty name, non-positive amount, missing category)', () => {
+      fc.assert(
+        fc.property(
+          fc.oneof(emptyNameArb, nonPositiveAmountArb, noCategoryArb),
+          (invalidInput) => {
+            const result = validateTransaction(
+              invalidInput.name,
+              invalidInput.amount,
+              invalidInput.category
+            );
+            return result.valid === false;
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
+
+    // Feature: expense-budget-visualizer, Property 2: Valid transaction input always passes validation
+    runTest('Property 2: Valid transaction input always passes validation', () => {
+      fc.assert(
+        fc.property(
+          validTransactionArb,
+          (tx) => {
+            const result = validateTransaction(tx.name, String(tx.amount), tx.category);
+            return result.valid === true;
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
+
+    // Feature: expense-budget-visualizer, Property 7: validateCategory rejects empty/whitespace names
+    runTest('Property 7: validateCategory rejects empty or whitespace-only names', () => {
+      fc.assert(
+        fc.property(
+          fc.oneof(
+            fc.constant(''),
+            fc.constant('   '),
+            fc.string().map(s => s.replace(/\S/g, ' ')).filter(s => s.length > 0)
+          ),
+          (emptyOrWhitespace) => {
+            const result = validateCategory(emptyOrWhitespace, ['Food', 'Transport', 'Fun']);
+            return result.valid === false;
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
+
+    // Feature: expense-budget-visualizer, Property 8: validateCategory rejects duplicate category names (case-insensitive)
+    runTest('Property 8: validateCategory rejects duplicate category names (case-insensitive)', () => {
+      fc.assert(
+        fc.property(
+          validCategoryNameArb,
+          fc.array(validCategoryNameArb, { minLength: 0, maxLength: 5 }),
+          (name, otherCategories) => {
+            // Build existing categories that include the name in some casing variation
+            const existingCategories = [name, ...otherCategories];
+            // Try the exact same name — must be rejected
+            const resultExact = validateCategory(name, existingCategories);
+            if (resultExact.valid !== false) return false;
+
+            // Try an uppercase version — must also be rejected (case-insensitive)
+            const resultUpper = validateCategory(name.toUpperCase(), existingCategories);
+            if (resultUpper.valid !== false) return false;
+
+            // Try a lowercase version — must also be rejected
+            const resultLower = validateCategory(name.toLowerCase(), existingCategories);
+            return resultLower.valid === false;
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
+
+    // Feature: expense-budget-visualizer, Property 9 (partial): computeChartData correctly aggregates amounts by category
+    runTest('Property 9 (partial): computeChartData correctly aggregates amounts by category', () => {
+      fc.assert(
+        fc.property(
+          fc.array(validTransactionArb, { minLength: 0, maxLength: 20 }),
+          (txList) => {
+            const chartData = computeChartData(txList);
+
+            // Compute expected aggregation independently
+            const expected = {};
+            txList.forEach(t => {
+              expected[t.category] = (expected[t.category] || 0) + t.amount;
+            });
+
+            const expectedLabels = Object.keys(expected).sort();
+            const chartLabels = [...chartData.labels].sort();
+
+            // Labels must match exactly (same set of categories)
+            if (expectedLabels.join(',') !== chartLabels.join(',')) return false;
+
+            // Each value must match the expected sum within floating-point tolerance
+            return chartData.labels.every((cat, i) => {
+              return Math.abs(chartData.values[i] - expected[cat]) < 0.001;
+            });
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
+
+    // Feature: expense-budget-visualizer, Property 10: Sort — a sorted array of transactions satisfies the sort predicate
+    runTest('Property 10: Sorted transaction array satisfies the sort predicate', () => {
+      fc.assert(
+        fc.property(
+          fc.array(validTransactionArb, { minLength: 0, maxLength: 20 }),
+          fc.constantFrom('amount-asc', 'amount-desc', 'category-asc'),
+          (txList, sortMode) => {
+            const sorted = sortTransactions(txList, sortMode);
+            return isSorted(sorted, sortMode);
+          }
+        ),
+        { numRuns: 100 }
+      );
+    });
+
+    // ============================================================
+    // RENDER RESULTS
+    // ============================================================
+
+    renderResults();
+  </script>
+</body>
+</html>
